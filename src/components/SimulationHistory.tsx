@@ -1,4 +1,4 @@
-import { History, Play, Trash2, Check } from 'lucide-react';
+import { History, Play, Trash2, Check, Lock } from 'lucide-react';
 import type { SimulationResult } from '../../shared/types.js';
 import { formatNumber, formatPercentage } from '../../shared/monteCarlo.js';
 
@@ -43,6 +43,9 @@ export default function SimulationHistory({ simulations, currentId, onSelect, on
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       {isActive && <Check className="w-3.5 h-3.5 text-monte-accent flex-shrink-0" />}
+                      {sim.lockedVariables && sim.lockedVariables.length > 0 && (
+                        <Lock className="w-3.5 h-3.5 text-monte-warn flex-shrink-0" />
+                      )}
                       <span className={`text-sm font-medium truncate ${isActive ? 'text-monte-accent' : 'text-white'}`}>
                         #{simulations.length - idx} {sim.runName}
                       </span>

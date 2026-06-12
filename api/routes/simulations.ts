@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { createStore } from '../storage/fileStore.js';
 import { runMonteCarloSimulation } from '../../shared/monteCarlo.js';
-import type { SimulationResult, Variable, RunSimulationDto, Project } from '../../shared/types.js';
+import type { SimulationResult, Variable, RunSimulationDto, Project, LockedVariable } from '../../shared/types.js';
 
 const router = Router();
 const simulationsStore = createStore<SimulationResult>('simulations');
@@ -42,12 +42,16 @@ router.post('/project/:projectId', (req: Request, res: Response) => {
   const dto = req.body as RunSimulationDto;
   const iterations = Math.max(100, Math.min(100000, Number(dto.iterations) || 10000));
   const threshold = Number(dto.threshold) ?? 0;
+  const lockedVariables: LockedVariable[] = Array.isArray(dto.lockedVariables)
+    ? dto.lockedVariables.filter(lv => lv && typeof lv.variableId === 'string' && typeof lv.value === 'number')
+    : [];
 
   try {
     const result = runMonteCarloSimulation(projectId, variables, {
       iterations,
       threshold,
       runName: dto.runName,
+      lockedVariables,
     });
 
     projectsStore.update(projectId, { updatedAt: new Date().toISOString() });

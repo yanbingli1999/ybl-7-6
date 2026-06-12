@@ -1,4 +1,4 @@
-import type { Variable, SimulationResult, Percentiles, Histogram, HistogramBin, SensitivityItem } from './types';
+import type { Variable, SimulationResult, Percentiles, Histogram, HistogramBin, SensitivityItem, LockedVariable } from './types';
 import { v4 as uuidv4 } from 'uuid';
 
 export function sampleTriangular(min: number, mostLikely: number, max: number): number {
@@ -155,6 +155,7 @@ export interface SimulateOptions {
   iterations: number;
   threshold: number;
   runName?: string;
+  lockedVariables?: LockedVariable[];
 }
 
 export function runMonteCarloSimulation(
@@ -162,7 +163,10 @@ export function runMonteCarloSimulation(
   variables: Variable[],
   options: SimulateOptions
 ): SimulationResult {
-  const { iterations, threshold, runName } = options;
+  const { iterations, threshold, runName, lockedVariables = [] } = options;
+
+  const lockedMap = new Map<string, number>();
+  lockedVariables.forEach(lv => lockedMap.set(lv.variableId, lv.value));
 
   const variableSamples: Record<string, number[]> = {};
   variables.forEach(v => {
@@ -174,7 +178,8 @@ export function runMonteCarloSimulation(
   for (let i = 0; i < iterations; i++) {
     let iterResult = 0;
     for (const v of variables) {
-      const sample = sampleTriangular(v.min, v.mostLikely, v.max);
+      const lockedValue = lockedMap.get(v.id);
+      const sample = lockedValue !== undefined ? lockedValue : sampleTriangular(v.min, v.mostLikely, v.max);
       variableSamples[v.id][i] = sample;
       iterResult += sample * v.weight;
     }
@@ -210,6 +215,7 @@ export function runMonteCarloSimulation(
     sensitivity,
     samples: results,
     variableSamples,
+    lockedVariables,
   };
 }
 

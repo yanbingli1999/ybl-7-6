@@ -69,6 +69,7 @@ export interface SimulationResult {
   sensitivity: SensitivityItem[];
   samples?: number[];
   variableSamples?: Record<string, number[]>;
+  lockedVariables?: LockedVariable[];
 }
 
 export interface CompareRecord {
@@ -109,10 +110,16 @@ export interface UpdateVariableDto {
   unit?: string;
 }
 
+export interface LockedVariable {
+  variableId: string;
+  value: number;
+}
+
 export interface RunSimulationDto {
   iterations: number;
   threshold: number;
   runName?: string;
+  lockedVariables?: LockedVariable[];
 }
 
 export interface CreateCompareDto {

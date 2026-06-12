@@ -11,14 +11,17 @@ interface Props {
 }
 
 export default function SensitivityChart({ sim }: Props) {
+  const lockedVarIds = new Set((sim.lockedVariables || []).map(lv => lv.variableId));
+
   const data = useMemo(() => {
     return [...sim.sensitivity].reverse().map(s => ({
       ...s,
       corrPct: Math.abs(s.correlation) * 100,
       isPositive: s.correlation >= 0,
       labelLen: Math.max(s.variableName.length * 8, 80),
+      isLocked: lockedVarIds.has(s.variableId),
     }));
-  }, [sim]);
+  }, [sim, lockedVarIds]);
 
   const maxContribution = Math.max(...data.map(d => d.contribution), 1);
 
@@ -93,8 +96,8 @@ export default function SensitivityChart({ sim }: Props) {
                   {data.map((entry, index) => (
                     <Cell
                       key={`sc-${index}`}
-                      fill={entry.isPositive ? '#10B981' : '#EF4444'}
-                      fillOpacity={0.5 + (entry.contribution / maxContribution) * 0.5}
+                      fill={entry.isLocked ? '#6B7280' : entry.isPositive ? '#10B981' : '#EF4444'}
+                      fillOpacity={entry.isLocked ? 0.3 : 0.5 + (entry.contribution / maxContribution) * 0.5}
                     />
                   ))}
                 </Bar>
@@ -102,26 +105,38 @@ export default function SensitivityChart({ sim }: Props) {
             </ResponsiveContainer>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
-            {[...sim.sensitivity].slice(0, 4).map((s, i) => (
-              <div key={s.variableId} className="flex items-center justify-between p-2.5 rounded-lg bg-monte-bg/50 border border-monte-border/50">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                    i === 0 ? 'bg-monte-warn/20 text-monte-warn' :
-                    i === 1 ? 'bg-slate-400/20 text-slate-300' :
-                    i === 2 ? 'bg-amber-700/30 text-amber-600' : 'bg-monte-border text-monte-muted'
-                  }`}>
-                    {i + 1}
-                  </span>
-                  <span className="text-sm text-white truncate">{s.variableName}</span>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <div className={`text-sm font-mono font-bold ${s.correlation >= 0 ? 'text-monte-safe' : 'text-monte-danger'}`}>
-                    {s.correlation >= 0 ? '+' : ''}{formatNumber(s.correlation, 2)}
+            {[...sim.sensitivity].slice(0, 4).map((s, i) => {
+              const isLocked = lockedVarIds.has(s.variableId);
+              return (
+                <div key={s.variableId} className={`flex items-center justify-between p-2.5 rounded-lg border ${
+                  isLocked ? 'bg-monte-warn/5 border-monte-warn/30' : 'bg-monte-bg/50 border-monte-border/50'
+                }`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                      isLocked ? 'bg-monte-warn/20 text-monte-warn' :
+                      i === 0 ? 'bg-monte-warn/20 text-monte-warn' :
+                      i === 1 ? 'bg-slate-400/20 text-slate-300' :
+                      i === 2 ? 'bg-amber-700/30 text-amber-600' : 'bg-monte-border text-monte-muted'
+                    }`}>
+                      {isLocked ? '🔒' : i + 1}
+                    </span>
+                    <span className={`text-sm truncate ${isLocked ? 'text-monte-warn' : 'text-white'}`}>
+                      {s.variableName}
+                    </span>
                   </div>
-                  <div className="text-[10px] text-monte-muted">{formatNumber(s.contribution, 1)}% 影响</div>
+                  <div className="text-right flex-shrink-0">
+                    <div className={`text-sm font-mono font-bold ${
+                      isLocked ? 'text-monte-muted' : s.correlation >= 0 ? 'text-monte-safe' : 'text-monte-danger'
+                    }`}>
+                      {isLocked ? '锁定' : (s.correlation >= 0 ? '+' : '') + formatNumber(s.correlation, 2)}
+                    </div>
+                    <div className="text-[10px] text-monte-muted">
+                      {isLocked ? '固定值' : formatNumber(s.contribution, 1) + '% 影响'}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

@@ -3,12 +3,12 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Plus, Trash2, Play, RefreshCw, BarChart3, AlertTriangle,
   TrendingUp, Target, Layers, History, GitCompare, Pencil, X, Save,
-  Clock, DollarSign, Calendar, Settings, Info, Sparkles,
+  Clock, DollarSign, Calendar, Settings, Info, Sparkles, Lock, Unlock,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 import { formatNumber, formatPercentage } from '../../shared/monteCarlo.js';
-import type { VariableType, CreateVariableDto, UpdateVariableDto, SimulationResult } from '../../shared/types.js';
+import type { VariableType, CreateVariableDto, UpdateVariableDto, SimulationResult, LockedVariable } from '../../shared/types.js';
 import HistogramChart from '@/components/HistogramChart';
 import SensitivityChart from '@/components/SensitivityChart';
 import StatsCards from '@/components/StatsCards';
@@ -34,6 +34,9 @@ export default function ProjectDetail() {
   const [iterations, setIterations] = useState(10000);
   const [threshold, setThreshold] = useState(0);
   const [runProgress, setRunProgress] = useState(0);
+  const [lockedVariables, setLockedVariables] = useState<Map<string, number>>(new Map());
+  const [lockingVarId, setLockingVarId] = useState<string | null>(null);
+  const [lockValue, setLockValue] = useState<string>('');
 
   const [varForm, setVarForm] = useState<Partial<any>>({
     name: '', type: 'custom' as VariableType, min: '', max: '', mostLikely: '', weight: '', unit: '',
@@ -137,7 +140,8 @@ export default function ProjectDetail() {
       const interval = setInterval(() => {
         setRunProgress(p => Math.min(p + Math.random() * 15, 85));
       }, 150);
-      const result = await api.simulations.run(id, { iterations, threshold });
+      const lockedVars: LockedVariable[] = Array.from(lockedVariables.entries()).map(([variableId, value]) => ({ variableId, value }));
+      const result = await api.simulations.run(id, { iterations, threshold, lockedVariables: lockedVars });
       clearInterval(interval);
       setRunProgress(100);
       addSimulation(result);
@@ -157,6 +161,36 @@ export default function ProjectDetail() {
     } catch (err) {
       alert(err instanceof Error ? err.message : '删除失败');
     }
+  };
+
+  const startLock = (v: any) => {
+    setLockingVarId(v.id);
+    setLockValue(String(v.mostLikely));
+  };
+
+  const handleLockVariable = (vId: string) => {
+    const value = Number(lockValue);
+    if (isNaN(value)) {
+      alert('请输入有效的锁定值');
+      return;
+    }
+    const newLocked = new Map(lockedVariables);
+    newLocked.set(vId, value);
+    setLockedVariables(newLocked);
+    setLockingVarId(null);
+    setLockValue('');
+  };
+
+  const handleUnlockVariable = (vId: string) => {
+    const newLocked = new Map(lockedVariables);
+    newLocked.delete(vId);
+    setLockedVariables(newLocked);
+  };
+
+  const handleLockToMostLikely = (v: any) => {
+    const newLocked = new Map(lockedVariables);
+    newLocked.set(v.id, v.mostLikely);
+    setLockedVariables(newLocked);
   };
 
   const riskLevel = useMemo(() => {
@@ -210,6 +244,12 @@ export default function ProjectDetail() {
                   <span className="badge bg-monte-accent/20 text-monte-accent border border-monte-accent/30 ml-2">
                     {currentProject.variables.length}
                   </span>
+                  {lockedVariables.size > 0 && (
+                    <span className="badge bg-monte-warn/20 text-monte-warn border border-monte-warn/30">
+                      <Lock className="w-3 h-3 mr-1" />
+                      {lockedVariables.size} 锁定
+                    </span>
+                  )}
                 </h2>
                 <button onClick={() => setShowVarModal(true)} className="btn-primary text-sm py-1.5">
                   <Plus className="w-4 h-4" />
@@ -217,7 +257,7 @@ export default function ProjectDetail() {
                 </button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px]">
+                <table className="w-full min-w-[850px]">
                   <thead>
                     <tr className="border-b border-monte-border">
                       <th className="th">变量</th>
@@ -226,13 +266,14 @@ export default function ProjectDetail() {
                       <th className="th">最可能</th>
                       <th className="th">最大值</th>
                       <th className="th">权重</th>
+                      <th className="th">锁定状态</th>
                       <th className="th text-right">操作</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-monte-border/50">
                     {currentProject.variables.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="td text-center text-monte-muted py-10">
+                        <td colSpan={8} className="td text-center text-monte-muted py-10">
                           <div className="flex flex-col items-center gap-2">
                             <Settings className="w-8 h-8 text-monte-muted/50" />
                             <p>暂无变量，点击右上角添加</p>
@@ -292,6 +333,45 @@ export default function ProjectDetail() {
                               <span className={`font-mono font-medium ${v.weight < 0 ? 'text-monte-danger' : 'text-monte-safe'}`}>
                                 {v.weight > 0 ? '+' : ''}{formatNumber(v.weight, 1)}
                               </span>
+                            )}
+                          </td>
+                          <td className="td">
+                            {lockingVarId === v.id ? (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={lockValue}
+                                  onChange={e => setLockValue(e.target.value)}
+                                  className="input !py-1 !text-sm font-mono !w-20"
+                                  autoFocus
+                                />
+                                <button onClick={() => handleLockVariable(v.id)} className="p-1.5 rounded-md text-monte-accent hover:bg-monte-accent/15 transition-colors" title="确认锁定">
+                                  <Save className="w-4 h-4" />
+                                </button>
+                                <button onClick={() => { setLockingVarId(null); setLockValue(''); }} className="p-1.5 rounded-md text-monte-muted hover:bg-monte-border transition-colors" title="取消">
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ) : lockedVariables.has(v.id) ? (
+                              <div className="flex items-center gap-2">
+                                <span className="badge border bg-monte-warn/20 text-monte-warn border-monte-warn/40">
+                                  <Lock className="w-3 h-3 mr-1" />
+                                  锁定 {formatNumber(lockedVariables.get(v.id)!, 0)}
+                                </span>
+                                <button onClick={() => handleUnlockVariable(v.id)} className="p-1.5 rounded-md text-monte-muted hover:text-monte-safe hover:bg-monte-safe/15 transition-colors" title="解锁">
+                                  <Unlock className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1">
+                                <button onClick={() => handleLockToMostLikely(v)} className="p-1.5 rounded-md text-monte-muted hover:text-monte-accent hover:bg-monte-accent/15 transition-colors" title="锁定为最可能值">
+                                  <Lock className="w-4 h-4" />
+                                </button>
+                                <button onClick={() => startLock(v)} className="text-xs text-monte-muted hover:text-monte-accent transition-colors" title="自定义锁定值">
+                                  自定义
+                                </button>
+                              </div>
                             )}
                           </td>
                           <td className="td text-right whitespace-nowrap">
@@ -373,6 +453,30 @@ export default function ProjectDetail() {
                       className="h-full bg-gradient-to-r from-monte-accent to-monte-accent2 transition-all duration-200"
                       style={{ width: `${runProgress}%` }}
                     />
+                  </div>
+                )}
+
+                {lockedVariables.size > 0 && (
+                  <div className="p-3 rounded-xl bg-monte-warn/10 border border-monte-warn/30">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Lock className="w-4 h-4 text-monte-warn" />
+                      <span className="text-sm font-medium text-monte-warn">
+                        已锁定 {lockedVariables.size} 个变量
+                      </span>
+                      <button
+                        onClick={() => setLockedVariables(new Map())}
+                        className="ml-auto text-xs text-monte-muted hover:text-monte-warn transition-colors"
+                      >
+                        全部解锁
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {currentProject.variables.filter(v => lockedVariables.has(v.id)).map(v => (
+                        <span key={v.id} className="text-xs bg-monte-warn/20 text-monte-warn px-2 py-1 rounded-md">
+                          {v.name}: {formatNumber(lockedVariables.get(v.id)!, 0)} {v.unit}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -484,6 +588,35 @@ export default function ProjectDetail() {
                   </div>
 
                   <StatsCards sim={currentSimulation} />
+
+                  {currentSimulation.lockedVariables && currentSimulation.lockedVariables.length > 0 && (
+                    <div className="mt-5 pt-5 border-t border-monte-border/50">
+                      <div className="flex items-center gap-2 mb-3">
+                        <Lock className="w-4 h-4 text-monte-warn" />
+                        <span className="text-sm font-medium text-monte-warn">本次锁定变量</span>
+                        <span className="text-xs text-monte-muted ml-1">
+                          ({currentSimulation.lockedVariables.length} 个变量已固定，剩余变量随机波动)
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {currentSimulation.lockedVariables.map(lv => {
+                          const v = currentProject?.variables.find(x => x.id === lv.variableId);
+                          return (
+                            <span
+                              key={lv.variableId}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-monte-warn/15 border border-monte-warn/30 text-monte-warn text-sm"
+                            >
+                              <Lock className="w-3.5 h-3.5" />
+                              <span className="font-medium">{v?.name || lv.variableId}</span>
+                              <span className="text-monte-muted">= </span>
+                              <span className="font-mono font-semibold">{formatNumber(lv.value, 0)}</span>
+                              {v?.unit && <span className="text-monte-muted text-xs">{v.unit}</span>}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <HistogramChart sim={currentSimulation} />
