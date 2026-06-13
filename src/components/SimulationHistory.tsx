@@ -1,15 +1,21 @@
 import { History, Play, Trash2, Check, Lock } from 'lucide-react';
-import type { SimulationResult } from '../../shared/types.js';
+import type { SimulationResult, Variable } from '../../shared/types.js';
 import { formatNumber, formatPercentage } from '../../shared/monteCarlo.js';
 
 interface Props {
   simulations: SimulationResult[];
+  variables?: Variable[];
   currentId: string | null;
   onSelect: (sim: SimulationResult) => void;
   onDelete: (id: string) => void;
 }
 
-export default function SimulationHistory({ simulations, currentId, onSelect, onDelete }: Props) {
+export default function SimulationHistory({ simulations, variables = [], currentId, onSelect, onDelete }: Props) {
+  const getVarName = (varId: string): string => {
+    const v = variables.find(x => x.id === varId);
+    return v ? v.name : varId.slice(0, 8);
+  };
+
   return (
     <div className="card">
       <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
@@ -25,15 +31,16 @@ export default function SimulationHistory({ simulations, currentId, onSelect, on
           暂无历史记录，运行模拟后将自动保存
         </div>
       ) : (
-        <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+        <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
           {simulations.map((sim, idx) => {
             const isActive = sim.id === currentId;
             const isLoss = sim.lossProbability > 0.3;
+            const hasLocked = sim.lockedVariables && sim.lockedVariables.length > 0;
             return (
               <div
                 key={sim.id}
                 onClick={() => onSelect(sim)}
-                className={`p-3 rounded-xl border cursor-pointer transition-all group ${
+                className={`p-3.5 rounded-xl border cursor-pointer transition-all group ${
                   isActive
                     ? 'bg-monte-accent/10 border-monte-accent/50 shadow-glow'
                     : 'bg-monte-bg/50 border-monte-border/50 hover:border-monte-accent/30 hover:bg-monte-bg'
@@ -41,19 +48,47 @@ export default function SimulationHistory({ simulations, currentId, onSelect, on
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex items-center gap-2 mb-1.5">
                       {isActive && <Check className="w-3.5 h-3.5 text-monte-accent flex-shrink-0" />}
-                      {sim.lockedVariables && sim.lockedVariables.length > 0 && (
-                        <Lock className="w-3.5 h-3.5 text-monte-warn flex-shrink-0" />
+                      {hasLocked && (
+                        <span className="inline-flex items-center gap-1 text-[10px] bg-monte-warn/20 text-monte-warn px-1.5 py-0.5 rounded border border-monte-warn/30">
+                          <Lock className="w-2.5 h-2.5" />
+                          锁定 {sim.lockedVariables!.length}
+                        </span>
                       )}
                       <span className={`text-sm font-medium truncate ${isActive ? 'text-monte-accent' : 'text-white'}`}>
                         #{simulations.length - idx} {sim.runName}
                       </span>
                     </div>
-                    <div className="text-xs text-monte-muted mb-2 flex items-center gap-3 flex-wrap">
+                    <div className="text-xs text-monte-muted mb-2.5 flex items-center gap-3 flex-wrap">
                       <span>{new Date(sim.timestamp).toLocaleString('zh-CN')}</span>
                       <span className="font-mono">{formatNumber(sim.iterations, 0)} 次</span>
                     </div>
+
+                    {hasLocked && sim.lockedVariables && (
+                      <div className="mb-2.5 p-2 rounded-lg bg-monte-warn/5 border border-monte-warn/20">
+                        <div className="text-[10px] text-monte-warn font-medium mb-1.5 flex items-center gap-1">
+                          <Lock className="w-3 h-3" />
+                          本次锁定变量
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {sim.lockedVariables.slice(0, 3).map(lv => (
+                            <span
+                              key={lv.variableId}
+                              className="text-[10px] bg-monte-warn/10 text-monte-warn px-1.5 py-0.5 rounded"
+                            >
+                              {getVarName(lv.variableId)} = {formatNumber(lv.value, 0)}
+                            </span>
+                          ))}
+                          {sim.lockedVariables.length > 3 && (
+                            <span className="text-[10px] text-monte-muted">
+                              +{sim.lockedVariables.length - 3} 个
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-3 gap-2 text-[11px]">
                       <div className="p-1.5 rounded-md bg-monte-card/60">
                         <span className="text-monte-muted">均值</span>

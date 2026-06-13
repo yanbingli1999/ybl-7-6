@@ -257,7 +257,7 @@ export default function ProjectDetail() {
                 </button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[850px]">
+                <table className="w-full min-w-[600px]">
                   <thead>
                     <tr className="border-b border-monte-border">
                       <th className="th">变量</th>
@@ -266,14 +266,13 @@ export default function ProjectDetail() {
                       <th className="th">最可能</th>
                       <th className="th">最大值</th>
                       <th className="th">权重</th>
-                      <th className="th">锁定状态</th>
                       <th className="th text-right">操作</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-monte-border/50">
                     {currentProject.variables.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="td text-center text-monte-muted py-10">
+                        <td colSpan={7} className="td text-center text-monte-muted py-10">
                           <div className="flex flex-col items-center gap-2">
                             <Settings className="w-8 h-8 text-monte-muted/50" />
                             <p>暂无变量，点击右上角添加</p>
@@ -290,9 +289,19 @@ export default function ProjectDetail() {
                             {isEditing ? (
                               <input value={editForm.name ?? ''} onChange={e => setEditForm({ ...editForm, name: e.target.value })} className="input !py-1 !text-sm" />
                             ) : (
-                              <div>
-                                <div className="font-medium text-white">{v.name}</div>
-                                <div className="text-xs text-monte-muted">{v.unit || '无单位'}</div>
+                              <div className="flex items-center gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-medium text-white flex items-center gap-1.5">
+                                    {v.name}
+                                    {lockedVariables.has(v.id) && (
+                                      <span className="inline-flex items-center gap-0.5 text-[10px] bg-monte-warn/20 text-monte-warn px-1.5 py-0.5 rounded border border-monte-warn/30">
+                                        <Lock className="w-2.5 h-2.5" />
+                                        {formatNumber(lockedVariables.get(v.id)!, 0)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-monte-muted">{v.unit || '无单位'}</div>
+                                </div>
                               </div>
                             )}
                           </td>
@@ -335,45 +344,6 @@ export default function ProjectDetail() {
                               </span>
                             )}
                           </td>
-                          <td className="td">
-                            {lockingVarId === v.id ? (
-                              <div className="flex items-center gap-1">
-                                <input
-                                  type="text"
-                                  inputMode="decimal"
-                                  value={lockValue}
-                                  onChange={e => setLockValue(e.target.value)}
-                                  className="input !py-1 !text-sm font-mono !w-20"
-                                  autoFocus
-                                />
-                                <button onClick={() => handleLockVariable(v.id)} className="p-1.5 rounded-md text-monte-accent hover:bg-monte-accent/15 transition-colors" title="确认锁定">
-                                  <Save className="w-4 h-4" />
-                                </button>
-                                <button onClick={() => { setLockingVarId(null); setLockValue(''); }} className="p-1.5 rounded-md text-monte-muted hover:bg-monte-border transition-colors" title="取消">
-                                  <X className="w-4 h-4" />
-                                </button>
-                              </div>
-                            ) : lockedVariables.has(v.id) ? (
-                              <div className="flex items-center gap-2">
-                                <span className="badge border bg-monte-warn/20 text-monte-warn border-monte-warn/40">
-                                  <Lock className="w-3 h-3 mr-1" />
-                                  锁定 {formatNumber(lockedVariables.get(v.id)!, 0)}
-                                </span>
-                                <button onClick={() => handleUnlockVariable(v.id)} className="p-1.5 rounded-md text-monte-muted hover:text-monte-safe hover:bg-monte-safe/15 transition-colors" title="解锁">
-                                  <Unlock className="w-4 h-4" />
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-1">
-                                <button onClick={() => handleLockToMostLikely(v)} className="p-1.5 rounded-md text-monte-muted hover:text-monte-accent hover:bg-monte-accent/15 transition-colors" title="锁定为最可能值">
-                                  <Lock className="w-4 h-4" />
-                                </button>
-                                <button onClick={() => startLock(v)} className="text-xs text-monte-muted hover:text-monte-accent transition-colors" title="自定义锁定值">
-                                  自定义
-                                </button>
-                              </div>
-                            )}
-                          </td>
                           <td className="td text-right whitespace-nowrap">
                             {isEditing ? (
                               <div className="inline-flex gap-1">
@@ -385,7 +355,39 @@ export default function ProjectDetail() {
                                 </button>
                               </div>
                             ) : (
-                              <div className="inline-flex gap-1">
+                              <div className="inline-flex gap-0.5">
+                                {lockingVarId === v.id ? (
+                                  <div className="flex items-center gap-0.5 mr-1">
+                                    <input
+                                      type="text"
+                                      inputMode="decimal"
+                                      value={lockValue}
+                                      onChange={e => setLockValue(e.target.value)}
+                                      className="input !py-1 !text-xs font-mono !w-16"
+                                      autoFocus
+                                      onClick={e => e.stopPropagation()}
+                                    />
+                                    <button onClick={() => handleLockVariable(v.id)} className="p-1.5 rounded-md text-monte-accent hover:bg-monte-accent/15 transition-colors" title="确认锁定">
+                                      <Save className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button onClick={() => { setLockingVarId(null); setLockValue(''); }} className="p-1.5 rounded-md text-monte-muted hover:bg-monte-border transition-colors" title="取消">
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                ) : lockedVariables.has(v.id) ? (
+                                  <button onClick={() => handleUnlockVariable(v.id)} className="p-1.5 rounded-md text-monte-warn hover:bg-monte-warn/15 transition-colors" title="解除锁定">
+                                    <Unlock className="w-4 h-4" />
+                                  </button>
+                                ) : (
+                                  <>
+                                    <button onClick={() => handleLockToMostLikely(v)} className="p-1.5 rounded-md text-monte-muted hover:text-monte-accent hover:bg-monte-accent/15 transition-colors" title="锁定为最可能值">
+                                      <Lock className="w-4 h-4" />
+                                    </button>
+                                    <button onClick={() => startLock(v)} className="p-1.5 rounded-md text-monte-muted hover:text-monte-accent hover:bg-monte-accent/15 transition-colors" title="自定义锁定值">
+                                      <Settings className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
                                 <button onClick={() => startEdit(v)} className="p-1.5 rounded-md text-monte-muted hover:text-monte-accent hover:bg-monte-accent/15 transition-colors" title="编辑">
                                   <Pencil className="w-4 h-4" />
                                 </button>
@@ -513,6 +515,7 @@ export default function ProjectDetail() {
 
             <SimulationHistory
               simulations={simulations}
+              variables={currentProject?.variables || []}
               currentId={currentSimulation?.id || null}
               onSelect={setCurrentSimulation}
               onDelete={handleDeleteSimulation}
